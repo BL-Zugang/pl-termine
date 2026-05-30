@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P&L Gespräche – Terminbuchung</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --gold: #DA9B2A;
+    --gold-light: #F0BC55;
+    --dark: #1A1A1A;
+    --mid: #2E2E2E;
+    --surface: #242424;
+    --border: #383838;
+    --text: #E8E4DC;
+    --muted: #888;
+    --green: #4CAF7D;
+    --red: #E05252;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--dark);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--mid);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-logo {
+    width: 36px; height: 36px;
+    background: var(--gold);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 18px; color: var(--dark);
+  }
+  .header-title { font-size: 15px; font-weight: 600; }
+  .header-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .header-right { margin-left: auto; }
+  .btn-admin {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-admin:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* VIEWS */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* BOOKING VIEW */
+  .booking-container {
+    max-width: 600px;
+    margin: 40px auto;
+    padding: 0 20px;
+  }
+  .booking-header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .booking-header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .booking-header p {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 6px;
+  }
+
+  .month-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 12px;
+  }
+
+  .day-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .day-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .day-title span {
+    background: var(--gold);
+    color: var(--dark);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+  }
+
+  .slots-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .slot {
+    background: var(--mid);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .slot:hover:not(.booked):not(.selected) {
+    border-color: var(--gold);
+    background: #2A2416;
+  }
+  .slot.selected {
+    border-color: var(--gold);
+    background: #2A2416;
+  }
+  .slot.booked {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .slot-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .slot.booked .slot-time { color: var(--muted); }
+  .slot-status {
+    font-size: 10px;
+    margin-top: 3px;
+    color: var(--muted);
+  }
+  .slot.booked .slot-status { color: var(--red); }
+  .slot.selected .slot-status { color: var(--gold); }
+
+  /* BOOKING FORM */
+  .booking-form {
+    background: var(--surface);
+    border: 1px solid var(--gold);
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px;
+    display: none;
+  }
+  .booking-form.visible { display: block; }
+  .form-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    color: var(--gold);
+  }
+  .form-selected {
+    background: var(--mid);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--gold-light);
+    margin-bottom: 16px;
+  }
+  .form-row { margin-bottom: 12px; }
+  .form-row label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  .form-row input {
+    width: 100%;
+    background: var(--mid);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-row input:focus { border-color: var(--gold); }
+  .btn-book {
+    width: 100%;
+    background: var(--gold);
+    color: var(--dark);
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    margin-top: 4px;
+    transition: background 0.2s;
+  }
+  .btn-book:hover { background: var(--gold-light); }
+
+  /* SUCCESS */
+  .success-box {
+    background: #1A2E22;
+    border: 1px solid var(--green);
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    margin-top: 20px;
+    display: none;
+  }
+  .success-box.visible { display: block; }
+  .success-icon { font-size: 36px; margin-bottom: 12px; }
+  .success-box h3 { font-size: 16px; color: var(--green); margin-bottom: 6px; }
+  .success-box p { font-size: 13px; color: var(--muted); }
+
+  /* ADMIN VIEW */
+  .admin-container {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 0 20px;
+  }
+  .admin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+  .admin-header h2 { font-size: 20px; font-weight: 700; }
+  .btn-back {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 7px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-back:hover { border-color: var(--gold); color: var(--gold); }
+
+  .admin-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .admin-section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.5px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  .day-config {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr auto;
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 10px;
+  }
+  .day-config label {
+    font-size: 11px;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .day-config input {
+    width: 100%;
+    background: var(--mid);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    outline: none;
+  }
+  .day-config input:focus { border-color: var(--gold); }
+  .btn-remove {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--red);
+    width: 36px; height: 36px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .btn-remove:hover { background: #2E1A1A; border-color: var(--red); }
+
+  .btn-add-day {
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--muted);
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    margin-top: 6px;
+    transition: all 0.2s;
+  }
+  .btn-add-day:hover { border-color: var(--gold); color: var(--gold); }
+
+  .btn-save {
+    background: var(--gold);
+    color: var(--dark);
+    border: none;
+    border-radius: 8px;
+    padding: 11px 24px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: background 0.2s;
+  }
+  .btn-save:hover { background: var(--gold-light); }
+
+  /* BOOKINGS TABLE */
+  .bookings-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .bookings-table th {
+    text-align: left;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 0 12px 10px;
+  }
+  .bookings-table td {
+    padding: 10px 12px;
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+  }
+  .bookings-table tr:hover td { background: var(--mid); }
+  .tag-rest {
+    background: var(--mid);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--gold);
+  }
+  .btn-cancel-booking {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--red);
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-cancel-booking:hover { background: #2E1A1A; }
+
+  .empty-state {
+    text-align: center;
+    padding: 32px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* LOGIN */
+  .login-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .login-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    width: 320px;
+  }
+  .login-box h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .login-box p { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+  .login-box input {
+    width: 100%;
+    background: var(--mid);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    margin-bottom: 12px;
+  }
+  .login-box input:focus { border-color: var(--gold); }
+  .login-error { font-size: 12px; color: var(--red); margin-bottom: 10px; display: none; }
+  .btn-login {
+    width: 100%;
+    background: var(--gold);
+    color: var(--dark);
+    border: none;
+    border-radius: 8px;
+    padding: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .btn-cancel-login {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    margin-top: 8px;
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--mid);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-number { font-size: 28px; font-weight: 700; color: var(--gold); }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .no-days {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-logo">M</div>
+  <div>
+    <div class="header-title">P&L Gespräche</div>
+    <div class="header-sub">Terminbuchung – Bezirk Köln</div>
+  </div>
+  <div class="header-right">
+    <button class="btn-admin" onclick="showLogin()">Admin</button>
+  </div>
+</div>
+
+<!-- LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay" style="display:none;">
+  <div class="login-box">
+    <h3>Admin-Bereich</h3>
+    <p>Nur für Bezirksleiter</p>
+    <input type="password" id="pwInput" placeholder="Passwort" onkeydown="if(event.key==='Enter')doLogin()">
+    <div class="login-error" id="loginError">Falsches Passwort</div>
+    <button class="btn-login" onclick="doLogin()">Einloggen</button>
+    <button class="btn-cancel-login" onclick="hideLogin()">Abbrechen</button>
+  </div>
+</div>
+
+<!-- BOOKING VIEW -->
+<div class="view active" id="viewBooking">
+  <div class="booking-container">
+    <div class="booking-header">
+      <h1>Termin buchen</h1>
+      <p>Wähle einen freien Slot für dein P&L Gespräch</p>
+    </div>
+
+    <div id="slotsArea">
+      <div class="no-days">Noch keine Termine freigeschaltet.<br>Bitte warte auf die Freischaltung durch den Bezirksleiter.</div>
+    </div>
+
+    <div class="booking-form" id="bookingForm">
+      <div class="form-title">Slot bestätigen</div>
+      <div class="form-selected" id="selectedSlotDisplay">–</div>
+      <div class="form-row">
+        <label>Dein Name</label>
+        <input type="text" id="inputName" placeholder="Vor- und Nachname">
+      </div>
+      <div class="form-row">
+        <label>Restaurantnummer</label>
+        <input type="text" id="inputRest" placeholder="z.B. 41559">
+      </div>
+      <button class="btn-book" onclick="confirmBooking()">Termin verbindlich buchen</button>
+    </div>
+
+    <div class="success-box" id="successBox">
+      <div class="success-icon">✓</div>
+      <h3>Termin gebucht!</h3>
+      <p id="successText">Dein Termin wurde erfolgreich reserviert.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN VIEW -->
+<div class="view" id="viewAdmin">
+  <div class="admin-container">
+    <div class="admin-header">
+      <h2>Admin – Terminverwaltung</h2>
+      <button class="btn-back" onclick="showView('viewBooking')">← Buchungsseite</button>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-number" id="statTotal">0</div>
+        <div class="stat-label">Buchungen gesamt</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" id="statFree">0</div>
+        <div class="stat-label">Slots frei</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number" id="statDays">0</div>
+        <div class="stat-label">Tage aktiv</div>
+      </div>
+    </div>
+
+    <!-- DAY CONFIG -->
+    <div class="admin-section">
+      <div class="admin-section-title">Termine freischalten</div>
+      <div id="dayConfigs"></div>
+      <button class="btn-add-day" onclick="addDayConfig()">+ Tag hinzufügen</button>
+      <div style="margin-top:16px;">
+        <button class="btn-save" onclick="saveConfig()">Speichern & aktivieren</button>
+      </div>
+    </div>
+
+    <!-- BOOKINGS LIST -->
+    <div class="admin-section">
+      <div class="admin-section-title">Gebuchte Termine</div>
+      <div id="bookingsList"></div>
+    </div>
+
+    <!-- EXPORT -->
+    <div style="text-align:right; margin-top: 8px;">
+      <button class="btn-save" onclick="exportCSV()" style="background: var(--mid); color: var(--text); border: 1px solid var(--border);">Export als CSV</button>
+      <button class="btn-save" onclick="clearAllBookings()" style="background: var(--mid); color: var(--red); border: 1px solid var(--border); margin-left: 8px;">Alle löschen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+const ADMIN_PW = 'bezirk2026';
+
+let config = JSON.parse(localStorage.getItem('pl_config') || '[]');
+// config = [{date: '2026-06-19', start: '09:00', end: '15:45'}, ...]
+
+let bookings = JSON.parse(localStorage.getItem('pl_bookings') || '[]');
+// bookings = [{id, date, time, name, rest, ts}]
+
+let selectedSlot = null; // {date, time}
+
+// ── UTILS ──────────────────────────────────────────────
+function saveData() {
+  localStorage.setItem('pl_config', JSON.stringify(config));
+  localStorage.setItem('pl_bookings', JSON.stringify(bookings));
+}
+
+function generateSlots(start, end) {
+  const slots = [];
+  let [h, m] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  const endMins = eh * 60 + em;
+  while (true) {
+    const total = h * 60 + m;
+    if (total >= endMins) break;
+    slots.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`);
+    m += 45;
+    if (m >= 60) { h += Math.floor(m/60); m = m % 60; }
+  }
+  return slots;
+}
+
+function formatDate(d) {
+  const [y,mo,day] = d.split('-');
+  const days = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+  const dt = new Date(y, mo-1, day);
+  return `${days[dt.getDay()]}, ${day}.${mo}.${y}`;
+}
+
+function isBooked(date, time) {
+  return bookings.some(b => b.date === date && b.time === time);
+}
+
+function getBookedBy(date, time) {
+  return bookings.find(b => b.date === date && b.time === time);
+}
+
+// ── BOOKING VIEW ───────────────────────────────────────
+function renderSlots() {
+  const area = document.getElementById('slotsArea');
+  if (!config.length) {
+    area.innerHTML = '<div class="no-days">Noch keine Termine freigeschaltet.<br>Bitte warte auf die Freischaltung durch den Bezirksleiter.</div>';
+    return;
+  }
+
+  let html = '';
+  config.forEach(day => {
+    const slots = generateSlots(day.start, day.end);
+    html += `<div class="month-label">Termin</div>
+    <div class="day-block">
+      <div class="day-title">${formatDate(day.date)} <span>45 Min</span></div>
+      <div class="slots-grid">`;
+    slots.forEach(time => {
+      const booked = isBooked(day.date, time);
+      const sel = selectedSlot && selectedSlot.date === day.date && selectedSlot.time === time;
+      html += `<div class="slot ${booked ? 'booked' : ''} ${sel ? 'selected' : ''}"
+        onclick="${booked ? '' : `selectSlot('${day.date}','${time}')`}">
+        <div class="slot-time">${time}</div>
+        <div class="slot-status">${booked ? 'Belegt' : sel ? 'Ausgewählt' : 'Frei'}</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  area.innerHTML = html;
+}
+
+function selectSlot(date, time) {
+  selectedSlot = {date, time};
+  renderSlots();
+  const form = document.getElementById('bookingForm');
+  form.classList.add('visible');
+  document.getElementById('selectedSlotDisplay').textContent = `${formatDate(date)} – ${time} Uhr`;
+  document.getElementById('successBox').classList.remove('visible');
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputRest').value = '';
+}
+
+function confirmBooking() {
+  const name = document.getElementById('inputName').value.trim();
+  const rest = document.getElementById('inputRest').value.trim();
+  if (!name || !rest) { alert('Bitte Name und Restaurantnummer eingeben.'); return; }
+  if (!selectedSlot) return;
+  if (isBooked(selectedSlot.date, selectedSlot.time)) {
+    alert('Dieser Slot wurde gerade gebucht. Bitte wähle einen anderen.');
+    selectedSlot = null;
+    renderSlots();
+    document.getElementById('bookingForm').classList.remove('visible');
+    return;
+  }
+  bookings.push({
+    id: Date.now(),
+    date: selectedSlot.date,
+    time: selectedSlot.time,
+    name, rest,
+    ts: new Date().toISOString()
+  });
+  saveData();
+  document.getElementById('successText').textContent =
+    `${formatDate(selectedSlot.date)}, ${selectedSlot.time} Uhr – ${name} (Rest. ${rest})`;
+  document.getElementById('bookingForm').classList.remove('visible');
+  document.getElementById('successBox').classList.add('visible');
+  selectedSlot = null;
+  renderSlots();
+}
+
+// ── ADMIN ──────────────────────────────────────────────
+function renderAdminDays() {
+  const cont = document.getElementById('dayConfigs');
+  if (!config.length) {
+    cont.innerHTML = '';
+    addDayConfig();
+    return;
+  }
+  cont.innerHTML = config.map((d, i) => `
+    <div class="day-config" id="dayrow_${i}">
+      <div>
+        <label>Datum</label>
+        <input type="date" value="${d.date}" onchange="config[${i}].date=this.value">
+      </div>
+      <div>
+        <label>Von</label>
+        <input type="time" value="${d.start}" onchange="config[${i}].start=this.value">
+      </div>
+      <div>
+        <label>Bis</label>
+        <input type="time" value="${d.end}" onchange="config[${i}].end=this.value">
+      </div>
+      <button class="btn-remove" onclick="removeDay(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function addDayConfig() {
+  config.push({date: '', start: '09:00', end: '15:45'});
+  renderAdminDays();
+}
+
+function removeDay(i) {
+  config.splice(i, 1);
+  renderAdminDays();
+}
+
+function saveConfig() {
+  const valid = config.filter(d => d.date);
+  if (!valid.length) { alert('Bitte mindestens einen Tag mit Datum eintragen.'); return; }
+  config = valid;
+  saveData();
+  renderAdminDays();
+  renderBookingsList();
+  updateStats();
+  renderSlots();
+  alert('Gespeichert! Termine sind jetzt für Manager sichtbar.');
+}
+
+function renderBookingsList() {
+  const cont = document.getElementById('bookingsList');
+  if (!bookings.length) {
+    cont.innerHTML = '<div class="empty-state">Noch keine Buchungen.</div>';
+    return;
+  }
+  const sorted = [...bookings].sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  cont.innerHTML = `<table class="bookings-table">
+    <thead><tr>
+      <th>Datum</th><th>Zeit</th><th>Manager</th><th>Restaurant</th><th></th>
+    </tr></thead>
+    <tbody>${sorted.map(b => `
+      <tr>
+        <td>${formatDate(b.date)}</td>
+        <td style="font-family:'DM Mono',monospace">${b.time}</td>
+        <td>${b.name}</td>
+        <td><span class="tag-rest">${b.rest}</span></td>
+        <td><button class="btn-cancel-booking" onclick="cancelBooking(${b.id})">Stornieren</button></td>
+      </tr>
+    `).join('')}</tbody>
+  </table>`;
+}
+
+function cancelBooking(id) {
+  if (!confirm('Buchung stornieren?')) return;
+  bookings = bookings.filter(b => b.id !== id);
+  saveData();
+  renderBookingsList();
+  updateStats();
+  renderSlots();
+}
+
+function clearAllBookings() {
+  if (!confirm('Wirklich ALLE Buchungen löschen?')) return;
+  bookings = [];
+  saveData();
+  renderBookingsList();
+  updateStats();
+  renderSlots();
+}
+
+function updateStats() {
+  const totalSlots = config.reduce((sum, d) => sum + generateSlots(d.start, d.end).length, 0);
+  document.getElementById('statTotal').textContent = bookings.length;
+  document.getElementById('statFree').textContent = totalSlots - bookings.length;
+  document.getElementById('statDays').textContent = config.length;
+}
+
+function exportCSV() {
+  if (!bookings.length) { alert('Keine Buchungen vorhanden.'); return; }
+  const rows = [['Datum','Zeit','Name','Restaurant','Gebucht am']];
+  bookings.forEach(b => rows.push([formatDate(b.date), b.time, b.name, b.rest, new Date(b.ts).toLocaleString('de-DE')]));
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'pl_termine.csv';
+  a.click();
+}
+
+// ── LOGIN ──────────────────────────────────────────────
+function showLogin() {
+  document.getElementById('loginOverlay').style.display = 'flex';
+  document.getElementById('pwInput').value = '';
+  document.getElementById('loginError').style.display = 'none';
+  setTimeout(() => document.getElementById('pwInput').focus(), 100);
+}
+function hideLogin() {
+  document.getElementById('loginOverlay').style.display = 'none';
+}
+function doLogin() {
+  const pw = document.getElementById('pwInput').value;
+  if (pw === ADMIN_PW) {
+    hideLogin();
+    showView('viewAdmin');
+    renderAdminDays();
+    renderBookingsList();
+    updateStats();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── INIT ───────────────────────────────────────────────
+renderSlots();
+</script>
+</body>
+</html>
